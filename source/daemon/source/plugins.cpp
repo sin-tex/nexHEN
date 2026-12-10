@@ -434,34 +434,40 @@ static std::string json_text(const std::string &json, const char *key) {
 }
 
 static const std::vector<installed_title> &installed_titles() {
-  static constexpr const char *root = "/system_data/priv/appmeta/";
+  static constexpr const char *roots[] = {
+      "/system_data/priv/appmeta/", "/system_data/priv/appmeta/external/"};
   static constexpr size_t title_limit = 300;
   static std::vector<installed_title> cache;
-  static time_t stamp = -1;
+  static std::vector<time_t> stamps;
 
-  struct stat st {};
+  std::vector<time_t> current;
 
-  if (stat(root, &st)) {
-    cache.clear();
-    return cache;
+  for (const char *root : roots) {
+    struct stat st {};
+
+    current.push_back(stat(root, &st) ? -1 : st.st_mtime);
   }
 
-  if (st.st_mtime == stamp)
+  if (current == stamps)
     return cache;
 
-  stamp = st.st_mtime;
+  stamps = current;
   cache.clear();
 
-  std::vector<std::string> ids;
+  std::map<std::string, std::string> found;
 
-  list_dir(root, ids);
+  for (const char *root : roots) {
+    std::vector<std::string> ids;
 
-  for (const std::string &id : ids) {
-    if (!valid_title_id(id) || id.starts_with("NPXS") ||
-        !id.starts_with(game_prefix))
-      continue;
+    list_dir(root, ids);
 
-    const std::string meta = root + id + "/";
+    for (const std::string &id : ids)
+      if (valid_title_id(id) && !id.starts_with("NPXS") &&
+          id.starts_with(game_prefix))
+        found.emplace(id, root + id + "/");
+  }
+
+  for (const auto &[id, meta] : found) {
     std::string name = sfo_text(read_text_file(meta + "param.sfo"), "TITLE");
 
     if (name.empty())
@@ -475,11 +481,6 @@ static const std::vector<installed_title> &installed_titles() {
 
     cache.push_back({id, name});
   }
-
-  std::sort(cache.begin(), cache.end(),
-            [](const installed_title &a, const installed_title &b) {
-              return a.id < b.id;
-            });
 
   if (cache.size() > title_limit)
     cache.resize(title_limit);

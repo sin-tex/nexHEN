@@ -602,6 +602,10 @@ int reload_cheats() {
   }
 
   std::string version = installed_version(loaded_tid);
+
+  if (version.empty())
+    version = installed_version(loaded_tid, "external/");
+
   std::vector<int> installed = version_parts(version);
   std::vector<std::string> files;
   unsigned other_versions = 0;

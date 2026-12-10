@@ -73,7 +73,13 @@ std::string folder_pick_xml() {
 }
 
 static std::string appmeta_icon(const std::string &title) {
-  return doubled_slashes("/user/appmeta/" + title + "/icon0.png");
+  std::string icon = "/user/appmeta/" + title + "/icon0.png";
+  const std::string external = "/user/appmeta/external/" + title + "/icon0.png";
+
+  if (access(icon.c_str(), R_OK) && !access(external.c_str(), R_OK))
+    icon = external;
+
+  return doubled_slashes(icon);
 }
 
 static std::string title_name(const std::string &title) {
